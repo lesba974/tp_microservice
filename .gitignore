@@ -1,0 +1,7 @@
+/auth-service/target
+/auth-service/.env
+/auth-service/private.pem
+
+/task-service/target
+/task-service/.env
+/task-service/private.pem
