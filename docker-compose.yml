@@ -1,0 +1,65 @@
+name: microservices-todo
+
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  keygen:
+    image: alpine/openssl
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /keys/private.pem ]; then
+          openssl genpkey -algorithm RSA -out /keys/private.pem -pkeyopt rsa_keygen_bits:2048
+          openssl rsa -pubout -in /keys/private.pem -out /keys/public.pem
+          echo "Cles RSA generees"
+        else
+          echo "Cles RSA deja presentes"
+        fi
+    volumes:
+      - keys:/keys
+
+  auth:
+    build: ./auth-service
+    ports:
+      - "4000:4000"
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      REDIRECT_URI: http://localhost:4000/callback
+      MONGO_URI: mongodb://mongo:27017
+      JWT_PRIVATE_KEY_PATH: /keys/private.pem
+      DEV_LOGIN: ${DEV_LOGIN:-false}
+    volumes:
+      - keys:/keys:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+      keygen:
+        condition: service_completed_successfully
+
+  tasks:
+    build: ./task-service
+    ports:
+      - "3000:3000"
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      JWT_PUBLIC_KEY_PATH: /keys/public.pem
+    volumes:
+      - keys:/keys:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+      keygen:
+        condition: service_completed_successfully
+
+volumes:
+  mongo-data:
+  keys:

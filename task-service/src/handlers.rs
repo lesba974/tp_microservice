@@ -67,6 +67,9 @@ pub async fn update_task(
     if let Some(t) = input.title {
         set.insert("title", validate_title(&t)?);
     }
+    if let Some(d) = input.description {
+        set.insert("description", d);
+    }
     if let Some(d) = input.done {
         set.insert("done", d);
     }

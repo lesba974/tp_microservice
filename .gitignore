@@ -5,3 +5,5 @@
 /task-service/target
 /task-service/.env
 /task-service/private.pem
+
+.env

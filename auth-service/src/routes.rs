@@ -2,6 +2,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::{
     extract::{Query, State},
+    http::StatusCode,
     response::Redirect,
     Json,
 };
@@ -12,6 +13,34 @@ use uuid::Uuid;
 use crate::error::AuthError;
 use crate::models::*;
 use crate::state::AppState;
+
+#[derive(serde::Deserialize)]
+pub struct DevLogin {
+    #[serde(rename = "as")]
+    r#as: String,
+    role: Option<String>,
+}
+
+pub async fn dev_login(
+    State(state): State<AppState>,
+    Query(q): Query<DevLogin>,
+) -> Result<Json<TokenResponse>, StatusCode> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .as_secs() as usize;
+
+    let claims = Claims {
+        sub: q.r#as,
+        role: q.role.unwrap_or_else(|| "user".to_string()),
+        exp: now + 3600,
+    };
+
+    let token = encode(&Header::new(Algorithm::RS256), &claims, &state.key)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(Json(TokenResponse { token }))
+}
 
 pub async fn login(State(s): State<AppState>) -> Result<Redirect, AuthError> {
     let state = Uuid::new_v4().to_string();

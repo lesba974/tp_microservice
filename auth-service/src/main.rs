@@ -40,10 +40,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         states: Arc::new(Mutex::new(HashSet::new())),
     };
 
-    let app = Router::new()
+    let mut app = Router::new()
         .route("/login", get(routes::login))
-        .route("/callback", get(routes::callback))
-        .with_state(state);
+        .route("/callback", get(routes::callback));
+
+    if std::env::var("DEV_LOGIN").as_deref() == Ok("true") {
+        println!("ATTENTION : /dev-login est activé (mode démonstration uniquement)");
+        app = app.route("/dev-login", get(routes::dev_login));
+    }
+
+let app = app.with_state(state);
 
     let listener = TcpListener::bind("0.0.0.0:4000").await?;
     println!("Auth service sur http://localhost:4000");
